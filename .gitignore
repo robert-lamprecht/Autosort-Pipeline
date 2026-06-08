@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# Pipeline outputs / logs
+*.log
+pipeline_log.csv
+CatGT.log
+*.phy/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Local configs (keep configs/template.yaml; ignore real run configs)
+configs/*.yaml
+!configs/template.yaml

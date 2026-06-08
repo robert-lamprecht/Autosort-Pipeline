@@ -1,0 +1,59 @@
+# sglx-sort configuration. Copy this, edit, and run:
+#   sglx-sort run my_run.yaml
+# Mirrors the old MCER_009 sglx_multi_run_pipeline settings.
+
+# ---- paths ----
+npx_directory: 'D:\Rob\Mianserin\MCER_009'   # raw SpikeGLX data root
+catgt_dest:    'D:\Rob\Mianserin\MCER_009'    # where catgt_* output folders are written
+log_name: pipeline_log.csv
+
+# ---- runs to process ----
+# one entry per SpikeGLX run; regions is length 1 (applies to all probes) or one per probe
+runs:
+  - name: MCER_009
+    gate: '0,5'        # gate index or range
+    trigger: '0,0'     # '0,0' single file; 'start,end' = concatenate all triggers
+    probes: ['0']      # e.g. ['0','1','2','3'] for 4 shanks across probes
+    regions: ['default']
+
+# ---- CatGT (external binary; set catgt_path to your CatGT.exe / runit) ----
+catgt:
+  run: true
+  catgt_path: CatGT          # <-- set to full path of CatGT.exe if not on PATH
+  car_mode: gbldmx           # none | gblcar | gbldmx | loccar
+  loccar_min_um: 40
+  loccar_max_um: 160
+  process_lf: true
+  ap_filter: butter,12,300,10000
+  lf_filter: butter,12,1,500
+  gfix: 0.4,0.10,0.02
+  extra_flags: ['-prb_fld', '-out_prb_fld']
+  ni_present: true
+  ni_extract: '-xa=0,0,0,1,3,500 -xia=0,0,1,3,3,0 -xd=0,0,-1,1,50 -xid=0,0,-1,2,1.7 -xid=0,0,-1,3,5'
+
+# ---- Kilosort4 (CatGT already filtered + CAR'd, so do_CAR is false) ----
+ks4:
+  th_universal: 8.0
+  th_learned: 9.0
+  nblocks: 6
+  batch_size: 90000          # drop if you hit GPU out-of-memory
+  binning_depth: 5.0
+  duplicate_spike_ms: 0.25
+  min_template_size_um: 10.0
+  do_CAR: false
+  device: cuda               # cuda | cpu | mps
+
+# ---- UnitRefine curation ----
+curation:
+  run_unitrefine: true
+  noise_model_repo: SpikeInterface/UnitRefine_noise_neural_classifier
+  sua_mua_model_repo: SpikeInterface/UnitRefine_sua_mua_classifier
+  apply_sua_mua: true
+  trust_model: true
+
+# ---- per-region refractory period (ms) for ISI-violation metric ----
+region_ref_per_ms:
+  default: 2.0
+  cortex: 2.0
+  medulla: 1.5
+  thalamus: 1.0

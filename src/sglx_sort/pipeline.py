@@ -1,0 +1,73 @@
+"""Orchestrate the full pipeline for a config: CatGT -> KS4 -> metrics -> UnitRefine -> Phy.
+
+CatGT runs once per run (all probes in one call). Sorting + curation run per probe.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import asdict
+from pathlib import Path
+
+from . import catgt, sort, postprocess, curate, export
+from .config import PipelineConfig, RunSpec
+
+
+def run_pipeline(config: PipelineConfig, *, dry_run: bool = False) -> None:
+    config.validate()
+
+    for run in config.runs:
+        catgt_argv = None
+        if config.catgt.run:
+            catgt_argv = catgt.run_catgt(
+                config.catgt, run, config.npx_directory, config.catgt_dest,
+                dry_run=dry_run,
+            )
+        else:
+            print(f"[pipeline] CatGT disabled; using existing output for run {run.name}")
+
+        if dry_run:
+            for probe in run.probes:
+                print(f"[dry-run] would sort {run.name} imec{probe} -> "
+                      f"{catgt.catgt_probe_dir(config.catgt_dest, run, probe)}")
+            continue
+
+        for i, probe in enumerate(run.probes):
+            _process_probe(config, run, probe, i, catgt_argv)
+
+
+def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
+    probe_dir = catgt.catgt_probe_dir(config.catgt_dest, run, probe)
+    region = config.region_for(run, idx)
+    ref_per_ms = config.region_ref_per_ms.get(region, config.region_ref_per_ms["default"])
+    print(f"\n=== {run.name} imec{probe} (region={region}, ref={ref_per_ms} ms) ===")
+
+    out_base = probe_dir / f"imec{probe}_ks4"
+    ks_dir = out_base / "sorting"
+    analyzer_dir = out_base / "analyzer"
+    phy_dir = out_base / "phy"
+
+    recording = sort.load_probe_recording(probe_dir, probe)
+    sorting = sort.run_kilosort4(recording, ks_dir, config.ks4)
+
+    analyzer = postprocess.build_analyzer(recording, sorting, analyzer_dir, ref_per_ms)
+
+    label_counts = {}
+    if config.curation.run_unitrefine:
+        labels = curate.apply_unitrefine(analyzer, config.curation)
+        label_counts = dict(Counter(str(lab) for _, lab in curate._as_items(labels)))
+        print(f"[pipeline] UnitRefine labels: {label_counts}")
+
+    export.export_to_phy(analyzer, phy_dir)
+    export.write_manifest(
+        out_base,
+        run_name=run.name,
+        probe=probe,
+        catgt_argv=catgt_argv,
+        ks4_params=asdict(config.ks4),
+        unitrefine_repos={
+            "noise": config.curation.noise_model_repo,
+            "sua_mua": config.curation.sua_mua_model_repo,
+        },
+        label_counts=label_counts,
+    )
+    print(f"[pipeline] done: {phy_dir}")

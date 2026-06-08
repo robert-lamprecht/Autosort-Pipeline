@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sglx-sort"
+version = "0.1.0"
+description = "SpikeGLX-oriented spike sorting pipeline: CatGT -> Kilosort4 -> UnitRefine"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pyyaml",
+    # Pin/relax these to whatever you actually have installed in the sorting env.
+    "spikeinterface[full]>=0.101",
+    "kilosort>=4.0",
+]
+
+[project.optional-dependencies]
+gui = ["streamlit>=1.30"]
+dev = ["pytest"]
+
+[project.scripts]
+sglx-sort = "sglx_sort.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
