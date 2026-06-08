@@ -46,8 +46,9 @@ def run_kilosort4(recording, output_dir: str | Path, ks: KS4Config):
     """Run KS4 on a recording, returning the SpikeInterface sorting object."""
     import spikeinterface.sorters as ss
 
-    # VERIFY these keys against your installed kilosort version
-    # (`ss.get_default_sorter_params("kilosort4")`). Names below match KS4 >= 4.0.
+    # Param names verified against kilosort 4.0.37 / spikeinterface 0.103.2 via
+    # ss.get_default_sorter_params("kilosort4"). Note: the device kwarg is
+    # 'torch_device' (accepts 'auto' | 'cuda' | 'cpu' | 'mps'), not 'device'.
     params = {
         "do_CAR": ks.do_CAR,
         "nblocks": ks.nblocks,
@@ -57,6 +58,7 @@ def run_kilosort4(recording, output_dir: str | Path, ks: KS4Config):
         "Th_learned": ks.th_learned,
         "duplicate_spike_ms": ks.duplicate_spike_ms,
         "min_template_size": ks.min_template_size_um,
+        "torch_device": ks.device,
     }
 
     sorting = ss.run_sorter(
@@ -65,7 +67,6 @@ def run_kilosort4(recording, output_dir: str | Path, ks: KS4Config):
         folder=str(output_dir),
         remove_existing_folder=True,
         verbose=True,
-        device=ks.device,
         **params,
     )
     return sorting
