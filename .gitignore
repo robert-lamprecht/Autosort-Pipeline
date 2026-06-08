@@ -15,6 +15,9 @@ pipeline_log.csv
 CatGT.log
 *.phy/
 
+# Dev scratch scripts / ad-hoc test output
+scratch/
+
 # OS
 Thumbs.db
 .DS_Store
