@@ -13,7 +13,7 @@ import streamlit as st
 import yaml
 
 from sglx_sort.config import (
-    PipelineConfig, RunSpec, CatGTConfig, KS4Config, CurationConfig,
+    PipelineConfig, RunSpec, CatGTConfig, KS4Config, CurationConfig, CurationModel,
 )
 from sglx_sort.pipeline import run_pipeline
 
@@ -52,7 +52,9 @@ with st.form("config"):
 
     st.subheader("Curation")
     run_unitrefine = st.checkbox("Run UnitRefine", value=True)
-    apply_sua_mua = st.checkbox("Apply SUA/MUA stage", value=True)
+    curation_repo = st.text_input(
+        "UnitRefine model repo_id", "AnoushkaJain3/UnitRefine-mice-sua-classifier"
+    )
 
     dry_run = st.checkbox("Dry run (build commands only, don't execute)", value=True)
     submitted = st.form_submit_button("Build config & run")
@@ -76,7 +78,8 @@ def _build_config() -> PipelineConfig:
             nblocks=int(nblocks), batch_size=int(batch_size), device=device,
         ),
         curation=CurationConfig(
-            run_unitrefine=run_unitrefine, apply_sua_mua=apply_sua_mua,
+            run_unitrefine=run_unitrefine,
+            models=[CurationModel(repo_id=curation_repo)],
         ),
     )
 

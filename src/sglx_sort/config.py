@@ -70,17 +70,25 @@ class KS4Config:
 
 
 @dataclass
+class CurationModel:
+    """One UnitRefine model to apply via spikeinterface.curation.auto_label_units."""
+
+    repo_id: str                                 # HuggingFace repo, e.g. 'user/model'
+    model_name: str | None = None                # filename if repo hosts >1 model
+    trusted: list[str] = field(default_factory=lambda: ["numpy.dtype"])  # skops allow-list
+    label_conversion: dict | None = None         # int->str labels; None = use model_info.json
+
+
+@dataclass
 class CurationConfig:
     run_unitrefine: bool = True
-    # UnitRefine pretrained models are hosted on HuggingFace under the
-    # SpikeInterface org. VERIFY these repo ids against the current release.
-    noise_model_repo: str = "SpikeInterface/UnitRefine_noise_neural_classifier"
-    sua_mua_model_repo: str = "SpikeInterface/UnitRefine_sua_mua_classifier"
-    # Some repos host multiple models; set these if repo_id alone is ambiguous.
-    noise_model_name: str | None = None
-    sua_mua_model_name: str | None = None
-    apply_sua_mua: bool = True      # second stage: split neural units into sua/mua
-    trust_model: bool = True        # required by auto_label_units to unpickle the model
+    # Models applied in order. Each call sets the sorting's 'classifier_label'
+    # (last model wins for Phy) and we also keep a per-model 'label_<tag>' property.
+    models: list[CurationModel] = field(
+        default_factory=lambda: [
+            CurationModel(repo_id="AnoushkaJain3/UnitRefine-mice-sua-classifier"),
+        ]
+    )
 
 
 @dataclass
@@ -120,10 +128,14 @@ class PipelineConfig:
     def from_dict(cls, data: dict[str, Any]) -> "PipelineConfig":
         data = dict(data)
         data["runs"] = [_build(RunSpec, r) for r in data.get("runs", [])]
-        for key, klass in (("catgt", CatGTConfig), ("ks4", KS4Config),
-                           ("curation", CurationConfig)):
+        for key, klass in (("catgt", CatGTConfig), ("ks4", KS4Config)):
             if key in data and data[key] is not None:
                 data[key] = _build(klass, data[key])
+        if data.get("curation"):
+            cur = dict(data["curation"])
+            if cur.get("models") is not None:
+                cur["models"] = [_build(CurationModel, m) for m in cur["models"]]
+            data["curation"] = _build(CurationConfig, cur)
         return _build(cls, data)
 
     def to_yaml(self, path: str | Path) -> None:

@@ -4,7 +4,6 @@ CatGT runs once per run (all probes in one call). Sorting + curation run per pro
 """
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
@@ -55,8 +54,8 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
 
     label_counts = {}
     if config.curation.run_unitrefine:
-        labels = curate.apply_unitrefine(analyzer, config.curation)
-        label_counts = dict(Counter(str(lab) for _, lab in curate._as_items(labels)))
+        results = curate.apply_unitrefine(analyzer, config.curation)
+        label_counts = curate.label_counts(results)
         print(f"[pipeline] UnitRefine labels: {label_counts}")
 
     export.export_to_phy(analyzer, phy_dir)
@@ -66,10 +65,7 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
         probe=probe,
         catgt_argv=catgt_argv,
         ks4_params=asdict(config.ks4),
-        unitrefine_repos={
-            "noise": config.curation.noise_model_repo,
-            "sua_mua": config.curation.sua_mua_model_repo,
-        },
+        unitrefine_repos=[m.repo_id for m in config.curation.models],
         label_counts=label_counts,
     )
     print(f"[pipeline] done: {phy_dir}")

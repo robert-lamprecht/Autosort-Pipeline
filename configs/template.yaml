@@ -44,14 +44,15 @@ ks4:
   device: cuda               # cuda | cpu | mps
 
 # ---- UnitRefine curation ----
+# Models are applied in order; each sets 'classifier_label' (last wins for Phy)
+# and a per-model 'label_<tag>' property. Add more entries to chain models.
 curation:
   run_unitrefine: true
-  noise_model_repo: SpikeInterface/UnitRefine_noise_neural_classifier
-  sua_mua_model_repo: SpikeInterface/UnitRefine_sua_mua_classifier
-  noise_model_name: null      # set if the repo hosts multiple models
-  sua_mua_model_name: null
-  apply_sua_mua: true
-  trust_model: true
+  models:
+    - repo_id: AnoushkaJain3/UnitRefine-mice-sua-classifier   # 1=SUA, 0=MUA/noise
+      model_name: null          # set if the repo hosts multiple .skops models
+      trusted: ['numpy.dtype']  # skops load allow-list
+      label_conversion: null    # null = use the repo's model_info.json
 
 # ---- per-region refractory period (ms) for ISI-violation metric ----
 region_ref_per_ms:
