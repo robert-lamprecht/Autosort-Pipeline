@@ -127,6 +127,11 @@ class PipelineConfig:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PipelineConfig":
         data = dict(data)
+        # Drop keys explicitly set to null so the dataclass default_factory applies
+        # instead of being overridden with None (which would crash validate()).
+        for key in ("catgt", "ks4", "curation"):
+            if key in data and data[key] is None:
+                del data[key]
         data["runs"] = [_build(RunSpec, r) for r in data.get("runs", [])]
         for key, klass in (("catgt", CatGTConfig), ("ks4", KS4Config)):
             if key in data and data[key] is not None:

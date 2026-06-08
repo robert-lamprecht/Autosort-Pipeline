@@ -27,7 +27,7 @@ def write_manifest(
     probe: str,
     catgt_argv: list[str] | None,
     ks4_params: dict,
-    unitrefine_repos: dict,
+    unitrefine_repos: list,
     label_counts: dict,
 ) -> Path:
     """Record exactly what produced this output, for reproducibility."""
