@@ -41,7 +41,9 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
     ref_per_ms = config.region_ref_per_ms.get(region, config.region_ref_per_ms["default"])
     print(f"\n=== {run.name} imec{probe} (region={region}, ref={ref_per_ms} ms) ===")
 
-    out_base = probe_dir / f"imec{probe}_ks4"
+    # Distinct from the old ecephys pipeline's "imec{probe}_ks4" so we never
+    # overwrite existing sorted data sitting in the same probe folder.
+    out_base = probe_dir / f"imec{probe}_sglxsort"
     ks_dir = out_base / "sorting"
     analyzer_dir = out_base / "analyzer"
     phy_dir = out_base / "phy"

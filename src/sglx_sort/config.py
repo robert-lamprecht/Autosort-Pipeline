@@ -76,6 +76,9 @@ class CurationConfig:
     # SpikeInterface org. VERIFY these repo ids against the current release.
     noise_model_repo: str = "SpikeInterface/UnitRefine_noise_neural_classifier"
     sua_mua_model_repo: str = "SpikeInterface/UnitRefine_sua_mua_classifier"
+    # Some repos host multiple models; set these if repo_id alone is ambiguous.
+    noise_model_name: str | None = None
+    sua_mua_model_name: str | None = None
     apply_sua_mua: bool = True      # second stage: split neural units into sua/mua
     trust_model: bool = True        # required by auto_label_units to unpickle the model
 

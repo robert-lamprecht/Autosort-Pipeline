@@ -48,6 +48,8 @@ curation:
   run_unitrefine: true
   noise_model_repo: SpikeInterface/UnitRefine_noise_neural_classifier
   sua_mua_model_repo: SpikeInterface/UnitRefine_sua_mua_classifier
+  noise_model_name: null      # set if the repo hosts multiple models
+  sua_mua_model_name: null
   apply_sua_mua: true
   trust_model: true
 

@@ -17,14 +17,15 @@ def apply_unitrefine(analyzer, cur: CurationConfig):
 
     Requires the metric extensions to already be computed (see postprocess).
     """
-    # VERIFY: import path / signature against your installed spikeinterface.
-    # In recent versions: spikeinterface.curation.auto_label_units(...)
+    # Signature confirmed against spikeinterface 0.103.2:
+    # auto_label_units(sorting_analyzer, repo_id=, model_name=, trust_model=, ...)
     from spikeinterface.curation import auto_label_units
 
     # Stage 1: noise vs neural
     labels = auto_label_units(
         sorting_analyzer=analyzer,
         repo_id=cur.noise_model_repo,
+        model_name=cur.noise_model_name,
         trust_model=cur.trust_model,
     )
 
@@ -33,6 +34,7 @@ def apply_unitrefine(analyzer, cur: CurationConfig):
         sua_mua = auto_label_units(
             sorting_analyzer=analyzer,
             repo_id=cur.sua_mua_model_repo,
+            model_name=cur.sua_mua_model_name,
             trust_model=cur.trust_model,
         )
         labels = _merge_labels(labels, sua_mua)
