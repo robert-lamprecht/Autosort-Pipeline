@@ -11,6 +11,9 @@ requires-python = ">=3.9"  # ks4_ece / sglxsort env is Python 3.9.21
 dependencies = [
     "numpy",
     "pyyaml",
+    # spikeinterface.curation -> pydantic_core needs typing_extensions>=4.13
+    # (provides Sentinel); older envs ship 4.12 and ImportError at import time.
+    "typing_extensions>=4.13",
     # Pin/relax these to whatever you actually have installed in the sorting env.
     "spikeinterface[full]>=0.101",
     "kilosort>=4.0",

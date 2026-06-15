@@ -76,8 +76,23 @@ def _isolate_ap(probe_dir: Path, probe: str, ap_bin: Path):
 
 
 def run_kilosort4(recording, output_dir: str | Path, ks: KS4Config):
-    """Run KS4 on a recording, returning the SpikeInterface sorting object."""
+    """Run KS4 on a recording, returning the SpikeInterface sorting object.
+
+    Resumable: if a completed KS4 run already exists in `output_dir`, it is loaded
+    instead of re-sorting (sorting is the most expensive step, ~1.5 h here). Delete
+    the folder to force a fresh sort, e.g. after changing KS4 params.
+    """
     import spikeinterface.sorters as ss
+
+    output_dir = Path(output_dir)
+    if (output_dir / "sorter_output" / "spike_times.npy").exists():
+        try:
+            sorting = ss.read_sorter_folder(output_dir, register_recording=False)
+            print(f"[sort] existing KS4 output found, skipping re-sort "
+                  f"({len(sorting.unit_ids)} units): {output_dir}")
+            return sorting
+        except Exception as e:
+            print(f"[sort] existing KS4 output unreadable ({type(e).__name__}: {e}); re-sorting")
 
     # Param names verified against kilosort 4.0.37 / spikeinterface 0.103.2 via
     # ss.get_default_sorter_params("kilosort4"). Note: the device kwarg is
