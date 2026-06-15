@@ -31,12 +31,20 @@ def build_analyzer(
     folder: str | Path,
     ref_per_ms: float,
     *,
+    quality_metric_names: list[str],
+    template_metric_names: list[str],
     n_jobs: int = -1,
 ):
     """Create a SortingAnalyzer and compute everything curation/export needs.
 
+    `quality_metric_names` / `template_metric_names` are the SI metric names the
+    curation model(s) require (from curate.required_metrics_for_models); they MUST
+    be computed or auto_label_units raises on the missing columns.
     `ref_per_ms` sets the refractory period for the ISI-violation metric
     (region-specific, from config.region_ref_per_ms).
+
+    compute_template_metrics auto-detects multi-channel metrics (velocity_above/
+    below, spread, exp_decay) from the names, so the full list is passed directly.
     """
     import spikeinterface.full as si
 
@@ -51,12 +59,10 @@ def build_analyzer(
     )
 
     analyzer.compute(_EXTENSIONS, **job_kwargs)
-    analyzer.compute(
-        "template_metrics",
-        include_multi_channel_metrics=True,
-    )
+    analyzer.compute("template_metrics", metric_names=template_metric_names)
     analyzer.compute(
         "quality_metrics",
+        metric_names=quality_metric_names,
         qm_params={"isi_violation": {"isi_threshold_ms": ref_per_ms}},
         **job_kwargs,
     )

@@ -30,11 +30,18 @@ def run_pipeline(config: PipelineConfig, *, dry_run: bool = False) -> None:
                       f"{catgt.catgt_probe_dir(config.catgt_dest, run, probe)}")
             continue
 
+        # Metrics the curation model(s) require — computed once, used for every probe.
+        quality_metrics, template_metrics = curate.required_metrics_for_models(
+            config.curation.models
+        )
+
         for i, probe in enumerate(run.probes):
-            _process_probe(config, run, probe, i, catgt_argv)
+            _process_probe(config, run, probe, i, catgt_argv,
+                           quality_metrics, template_metrics)
 
 
-def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
+def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
+                   quality_metrics: list[str], template_metrics: list[str]):
     probe_dir = catgt.catgt_probe_dir(config.catgt_dest, run, probe)
     region = config.region_for(run, idx)
     ref_per_ms = config.region_ref_per_ms.get(region, config.region_ref_per_ms["default"])
@@ -50,7 +57,11 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv):
     recording = sort.load_probe_recording(probe_dir, probe)
     sorting = sort.run_kilosort4(recording, ks_dir, config.ks4)
 
-    analyzer = postprocess.build_analyzer(recording, sorting, analyzer_dir, ref_per_ms)
+    analyzer = postprocess.build_analyzer(
+        recording, sorting, analyzer_dir, ref_per_ms,
+        quality_metric_names=quality_metrics,
+        template_metric_names=template_metrics,
+    )
 
     label_counts = {}
     if config.curation.run_unitrefine:
