@@ -6,6 +6,7 @@ so we leave it; double-CAR is the thing to avoid.)
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from .config import KS4Config
@@ -17,8 +18,9 @@ def load_probe_recording(probe_dir: str | Path, probe: str):
 
     read_spikeglx pulls the 4-shank geometry straight from the .meta file. It
     parses *every* stream in the folder, so a malformed sidecar (e.g. a bad
-    lf.bin) breaks the AP load too. We pre-flight the AP pair, and if read fails
-    point at whichever file in the folder is actually inconsistent.
+    lf.bin) breaks the AP load too. We pre-flight the AP pair; if the full-folder
+    read fails only because of a bad non-AP sidecar, we fall back to loading the
+    AP stream in isolation so a corrupt LF can't block sorting+curation.
     """
     import spikeinterface.extractors as se
 
@@ -32,14 +34,45 @@ def load_probe_recording(probe_dir: str | Path, probe: str):
     try:
         return se.read_spikeglx(folder_path=str(probe_dir), stream_id=f"imec{probe}.ap")
     except Exception as e:
-        bad = [m for ok, m in check_probe_folder(probe_dir).values() if not ok]
+        checks = check_probe_folder(probe_dir)
+        bad = [m for ok, m in checks.values() if not ok]
+        ap_ok = ap_bin is not None and checks.get(ap_bin.name, (False, ""))[0]
+
+        # AP is fine, a sibling stream is corrupt -> isolate AP and retry.
+        if bad and ap_ok:
+            iso = _isolate_ap(probe_dir, probe, ap_bin)
+            if iso is not None:
+                print(f"[sort] read_spikeglx failed on a bad sidecar; loading AP-only "
+                      f"from {iso}\n       (skipped: {bad})")
+                return se.read_spikeglx(folder_path=str(iso), stream_id=f"imec{probe}.ap")
+
         if bad:
             raise ValueError(
-                "read_spikeglx failed; inconsistent file(s) in the probe folder "
-                "(neo parses all streams, so a bad sidecar blocks the AP load):\n  - "
-                + "\n  - ".join(bad)
+                "read_spikeglx failed and AP could not be isolated; "
+                "inconsistent file(s):\n  - " + "\n  - ".join(bad)
             ) from e
         raise
+
+
+def _isolate_ap(probe_dir: Path, probe: str, ap_bin: Path):
+    """Hardlink just the AP .bin + .meta into a clean subdir so neo ignores other
+    (possibly corrupt) streams. Hardlinks are instant and same-volume (no 100+ GB
+    copy). Returns the isolated dir, or None if it couldn't be created."""
+    ap_meta = ap_bin.with_suffix(".meta")
+    if not ap_meta.exists():
+        return None
+    iso = probe_dir / "_ap_only"
+    iso.mkdir(exist_ok=True)
+    try:
+        for src in (ap_bin, ap_meta):
+            dst = iso / src.name
+            if dst.exists():
+                dst.unlink()
+            os.link(src, dst)  # hardlink; same NTFS volume
+    except OSError as err:
+        print(f"[sort] could not isolate AP (hardlink failed: {err})")
+        return None
+    return iso
 
 
 def run_kilosort4(recording, output_dir: str | Path, ks: KS4Config):
