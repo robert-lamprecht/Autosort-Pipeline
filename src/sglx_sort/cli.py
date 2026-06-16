@@ -24,6 +24,12 @@ def main(argv: list[str] | None = None) -> int:
     p_tmpl = sub.add_parser("template", help="write a starter config to edit")
     p_tmpl.add_argument("out", help="destination path for the new YAML")
 
+    p_view = sub.add_parser("view", help="open the analyzer in the SpikeInterface GUI")
+    p_view.add_argument("config", help="path to YAML config")
+    p_view.add_argument("--probe", default=None, help="probe to view (default: first in run)")
+    p_view.add_argument("--no-traces", action="store_true",
+                        help="skip the trace view (don't load the raw recording)")
+
     args = parser.parse_args(argv)
 
     if args.cmd == "template":
@@ -34,6 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "run":
         config = PipelineConfig.from_yaml(args.config)
         run_pipeline(config, dry_run=args.dry_run)
+        return 0
+
+    if args.cmd == "view":
+        from .view import view_probe
+        config = PipelineConfig.from_yaml(args.config)
+        view_probe(config, probe=args.probe, with_traces=not args.no_traces)
         return 0
 
     parser.print_help()
