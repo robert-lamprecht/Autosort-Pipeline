@@ -67,6 +67,7 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
             template_metric_names=template_metrics,
         )
 
+    results = {}
     label_counts = {}
     if config.curation.run_unitrefine:
         results = curate.apply_unitrefine(analyzer, config.curation)
@@ -77,6 +78,12 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
         print(f"[pipeline] phy export already present, skipping: {phy_dir}")
     else:
         export.export_to_phy(analyzer, phy_dir)
+
+    # Write UnitRefine labels as Phy columns (export_to_phy doesn't); also
+    # backfills an already-exported phy folder.
+    if results:
+        export.write_phy_labels(phy_dir, results)
+        print(f"[pipeline] wrote UnitRefine labels -> {phy_dir / 'cluster_classifier_label.tsv'}")
 
     # A manifest failure must never discard a multi-hour run.
     try:
