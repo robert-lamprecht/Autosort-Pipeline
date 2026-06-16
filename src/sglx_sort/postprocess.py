@@ -25,6 +25,26 @@ _EXTENSIONS = [
 ]
 
 
+def load_analyzer_if_complete(folder: str | Path):
+    """Return a saved SortingAnalyzer iff it loads and has usable templates +
+    quality_metrics + template_metrics (so re-runs skip the ~2 h rebuild). Returns
+    None if missing, unreadable, or partial (e.g. a run killed mid-compute leaves
+    extension folders that load as None)."""
+    folder = Path(folder)
+    if not folder.exists():
+        return None
+    import spikeinterface.full as si
+
+    try:
+        analyzer = si.load_sorting_analyzer(folder)
+    except Exception:
+        return None
+    for ext in ("templates", "quality_metrics", "template_metrics"):
+        if analyzer.get_extension(ext) is None:
+            return None
+    return analyzer
+
+
 def build_analyzer(
     recording,
     sorting,

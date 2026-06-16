@@ -54,14 +54,18 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
     analyzer_dir = out_base / "analyzer"
     phy_dir = out_base / "phy"
 
-    recording = sort.load_probe_recording(probe_dir, probe)
-    sorting = sort.run_kilosort4(recording, ks_dir, config.ks4)
-
-    analyzer = postprocess.build_analyzer(
-        recording, sorting, analyzer_dir, ref_per_ms,
-        quality_metric_names=quality_metrics,
-        template_metric_names=template_metrics,
-    )
+    # Resume: reuse a complete analyzer if present (skips the ~2 h rebuild).
+    analyzer = postprocess.load_analyzer_if_complete(analyzer_dir)
+    if analyzer is not None:
+        print(f"[pipeline] reusing existing analyzer, skipping metric compute: {analyzer_dir}")
+    else:
+        recording = sort.load_probe_recording(probe_dir, probe)
+        sorting = sort.run_kilosort4(recording, ks_dir, config.ks4)
+        analyzer = postprocess.build_analyzer(
+            recording, sorting, analyzer_dir, ref_per_ms,
+            quality_metric_names=quality_metrics,
+            template_metric_names=template_metrics,
+        )
 
     label_counts = {}
     if config.curation.run_unitrefine:
@@ -69,14 +73,22 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
         label_counts = curate.label_counts(results)
         print(f"[pipeline] UnitRefine labels: {label_counts}")
 
-    export.export_to_phy(analyzer, phy_dir)
-    export.write_manifest(
-        out_base,
-        run_name=run.name,
-        probe=probe,
-        catgt_argv=catgt_argv,
-        ks4_params=asdict(config.ks4),
-        unitrefine_repos=[m.repo_id for m in config.curation.models],
-        label_counts=label_counts,
-    )
+    if (phy_dir / "params.py").exists():
+        print(f"[pipeline] phy export already present, skipping: {phy_dir}")
+    else:
+        export.export_to_phy(analyzer, phy_dir)
+
+    # A manifest failure must never discard a multi-hour run.
+    try:
+        export.write_manifest(
+            out_base,
+            run_name=run.name,
+            probe=probe,
+            catgt_argv=catgt_argv,
+            ks4_params=asdict(config.ks4),
+            unitrefine_repos=[m.repo_id for m in config.curation.models],
+            label_counts=label_counts,
+        )
+    except Exception as e:
+        print(f"[pipeline] warning: manifest write failed ({type(e).__name__}: {e})")
     print(f"[pipeline] done: {phy_dir}")

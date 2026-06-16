@@ -9,12 +9,17 @@ from pathlib import Path
 import yaml
 
 
-def export_to_phy(analyzer, output_dir: str | Path):
+def export_to_phy(analyzer, output_dir: str | Path, compute_pc_features: bool = False):
+    """Export to Phy. compute_pc_features defaults to False: recomputing per-spike
+    PC features for Phy is single-threaded and brutally slow on a big recording
+    (~7 h on the HDD for MCER_009) and isn't needed for UnitRefine-based curation.
+    Set True only if you want Phy's PC feature-split view."""
     import spikeinterface.full as si
 
     si.export_to_phy(
         sorting_analyzer=analyzer,
         output_folder=str(output_dir),
+        compute_pc_features=compute_pc_features,
         copy_binary=False,
         remove_if_exists=True,
     )
@@ -51,17 +56,19 @@ def write_manifest(
 
 
 def _versions() -> dict:
+    # str() everything: torch.__version__ is a TorchVersion (str subclass) that
+    # yaml.safe_dump refuses to represent -> RepresenterError. Coerce to plain str.
     out = {"python": platform.python_version()}
     for mod in ("spikeinterface", "kilosort", "torch", "numpy"):
         try:
-            out[mod] = __import__(mod).__version__
+            out[mod] = str(__import__(mod).__version__)
         except Exception:
             out[mod] = None
     # CUDA device, if torch is present
     try:
         import torch
 
-        out["cuda"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+        out["cuda"] = str(torch.cuda.get_device_name(0)) if torch.cuda.is_available() else None
     except Exception:
         out["cuda"] = None
     return out
