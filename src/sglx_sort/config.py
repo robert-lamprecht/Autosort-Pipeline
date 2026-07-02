@@ -71,12 +71,21 @@ class KS4Config:
 
 @dataclass
 class CurationModel:
-    """One UnitRefine model to apply via spikeinterface.curation.auto_label_units."""
+    """One UnitRefine model to apply via spikeinterface.curation.auto_label_units.
 
-    repo_id: str                                 # HuggingFace repo, e.g. 'user/model'
+    Provide exactly one of repo_id (HuggingFace) or model_folder (a locally trained
+    model from `sglx-sort train`).
+    """
+
+    repo_id: str | None = None                   # HuggingFace repo, e.g. 'user/model'
+    model_folder: str | None = None              # local trained-model folder
     model_name: str | None = None                # filename if repo hosts >1 model
     trusted: list[str] = field(default_factory=lambda: ["numpy.dtype"])  # skops allow-list
     label_conversion: dict | None = None         # int->str labels; None = use model_info.json
+
+    def ident(self) -> str:
+        """Stable identifier for keying results / naming output columns."""
+        return self.repo_id or self.model_folder or "model"
 
 
 @dataclass

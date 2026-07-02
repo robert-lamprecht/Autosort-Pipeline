@@ -19,7 +19,7 @@ runs:
 # ---- CatGT (external binary; set catgt_path to your CatGT.exe / runit) ----
 catgt:
   run: true
-  catgt_path: CatGT          # <-- set to full path of CatGT.exe if not on PATH
+  catgt_path: 'C:\Users\RobLamp\SpikeGLXProcessingTools\CatGT-win\CatGT.exe'  # full path; not on PATH
   car_mode: gbldmx           # none | gblcar | gbldmx | loccar
   loccar_min_um: 40
   loccar_max_um: 160
@@ -49,10 +49,16 @@ ks4:
 curation:
   run_unitrefine: true
   models:
-    - repo_id: AnoushkaJain3/UnitRefine-mice-sua-classifier   # 1=SUA, 0=MUA/noise
-      model_name: null          # set if the repo hosts multiple .skops models
-      trusted: ['numpy.dtype']  # skops load allow-list
-      label_conversion: null    # null = use the repo's model_info.json
+    # Pick ONE per entry: repo_id (HuggingFace) OR model_folder (locally trained).
+    # Local model trained from your own Phy-curated sessions (sglx-sort train-phy).
+    # Reliable for good-vs-mua; noise class undertrained (~44 examples) so it
+    # rarely fires — treat as a single-unit vs MUA classifier.
+    - model_folder: 'D:\Rob\models\unitrefine_good_mua_noise'
+    # Premade HuggingFace alternative (1=SUA, 0=MUA/noise):
+    # - repo_id: AnoushkaJain3/UnitRefine-mice-sua-classifier
+    #   model_name: null          # set if the repo hosts multiple .skops models
+    #   trusted: ['numpy.dtype']  # skops load allow-list
+    #   label_conversion: null    # null = use the repo's model_info.json
 
 # ---- per-region refractory period (ms) for ISI-violation metric ----
 region_ref_per_ms:

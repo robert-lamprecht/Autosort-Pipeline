@@ -49,6 +49,7 @@ def required_metrics_for_models(models) -> tuple[list[str], list[str]]:
 
     from spikeinterface.qualitymetrics import qm_compute_name_to_column_names
 
+    compute_names = set(qm_compute_name_to_column_names)         # SI metric names
     col_to_metric = {
         col: si_name
         for si_name, cols in qm_compute_name_to_column_names.items()
@@ -59,7 +60,7 @@ def required_metrics_for_models(models) -> tuple[list[str], list[str]]:
     template_names: set[str] = set()
     for m in models:
         try:
-            q_cols, t_names = _fetch_required_columns(m.repo_id, m.model_name)
+            q_cols, t_names = _fetch_required_columns(m.repo_id, m.model_folder, m.model_name)
         except Exception as e:  # offline / repo layout change -> safe default
             print(f"[curate] could not read metric requirements for {m.repo_id} "
                   f"({type(e).__name__}: {e}); using standard UnitRefine metric set")
@@ -67,19 +68,34 @@ def required_metrics_for_models(models) -> tuple[list[str], list[str]]:
         quality_cols |= q_cols
         template_names |= t_names
 
-    unmapped = sorted(c for c in quality_cols if c not in col_to_metric)
+    # model_info.json may list either output *columns* (HuggingFace UnitRefine
+    # models, e.g. 'nn_hit_rate') or SI *metric* names (our locally trained models,
+    # e.g. 'nearest_neighbor'). Accept both: pass metric names through, map columns
+    # back to their metric. Anything that's neither is genuinely unknown.
+    quality_metrics: set[str] = set()
+    unmapped: list[str] = []
+    for c in quality_cols:
+        if c in compute_names:
+            quality_metrics.add(c)
+        elif c in col_to_metric:
+            quality_metrics.add(col_to_metric[c])
+        else:
+            unmapped.append(c)
     if unmapped:
         print(f"[curate] warning: required quality columns with no SI metric mapping "
-              f"(will be skipped): {unmapped}")
+              f"(will be skipped): {sorted(unmapped)}")
 
-    quality_metrics = sorted({col_to_metric[c] for c in quality_cols if c in col_to_metric})
-    return quality_metrics, sorted(template_names)
+    return sorted(quality_metrics), sorted(template_names)
 
 
-def _fetch_required_columns(repo_id, model_name=None) -> tuple[set[str], set[str]]:
-    from huggingface_hub import hf_hub_download
+def _fetch_required_columns(repo_id, model_folder=None, model_name=None) -> tuple[set[str], set[str]]:
+    from pathlib import Path
 
-    path = hf_hub_download(repo_id=repo_id, filename="model_info.json")
+    if model_folder:
+        path = Path(model_folder) / "model_info.json"
+    else:
+        from huggingface_hub import hf_hub_download
+        path = hf_hub_download(repo_id=repo_id, filename="model_info.json")
     with open(path) as f:
         info = json.load(f)
     mp = info.get("metric_params", {})
@@ -103,15 +119,18 @@ def apply_unitrefine(analyzer, cur: CurationConfig) -> dict:
     for m in cur.models:
         df = auto_label_units(
             sorting_analyzer=analyzer,
-            repo_id=m.repo_id,
+            model_folder=m.model_folder,
+            repo_id=None if m.model_folder else m.repo_id,
             model_name=m.model_name,
-            trusted=m.trusted,
+            # locally trained models are ours -> trust on load; remote -> allow-list
+            trust_model=bool(m.model_folder),
+            trusted=None if m.model_folder else m.trusted,
             label_conversion=m.label_conversion,
         )
         # auto_label_units already set 'classifier_label'; copy to a stable,
         # per-model property so multiple models don't clobber each other.
-        analyzer.sorting.set_property(f"label_{_tag(m.repo_id)}", df["prediction"].to_list())
-        results[m.repo_id] = df
+        analyzer.sorting.set_property(f"label_{_tag(m.ident())}", df["prediction"].to_list())
+        results[m.ident()] = df
     return results
 
 
@@ -123,5 +142,6 @@ def label_counts(results: dict) -> dict:
     }
 
 
-def _tag(repo_id: str) -> str:
-    return repo_id.split("/")[-1].replace("-", "_")
+def _tag(ident: str) -> str:
+    from pathlib import Path
+    return Path(ident).name.replace("-", "_")

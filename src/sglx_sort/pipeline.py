@@ -93,7 +93,7 @@ def _process_probe(config, run: RunSpec, probe: str, idx: int, catgt_argv,
             probe=probe,
             catgt_argv=catgt_argv,
             ks4_params=asdict(config.ks4),
-            unitrefine_repos=[m.repo_id for m in config.curation.models],
+            unitrefine_repos=[m.ident() for m in config.curation.models],
             label_counts=label_counts,
         )
     except Exception as e:
